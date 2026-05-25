@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SmartEat — План Питания</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+    <style>
+        body { font-family: system-ui, -apple-system, sans-serif; }
+        .hero { background: linear-gradient(135deg, #10b981, #14b8a6); }
+        .result-card { transition: all 0.4s ease; }
+    </style>
+</head>
+<body class="bg-gray-50 min-h-screen">
+
+    <div class="max-w-3xl mx-auto p-6">
+        <!-- Header -->
+        <div class="hero text-white rounded-3xl p-10 text-center mb-10 shadow-xl">
+            <h1 class="text-6xl font-bold mb-2">🍽️ SmartEat</h1>
+            <p class="text-sm opacity-75">mikfeld comp</p>
+            <p class="text-xl mt-3 opacity-90">Твой вкусный план питания</p>
+        </div>
+
+        <div class="bg-white rounded-3xl shadow-2xl p-9">
+            <h2 class="text-3xl font-bold mb-8 text-center text-gray-800">Расскажи о себе</h2>
+            
+            <div class="grid grid-cols-2 gap-6">
+                <div>
+                    <label class="block text-sm font-medium mb-2">Пол</label>
+                    <select id="gender" class="w-full p-4 border border-gray-200 rounded-2xl text-lg">
+                        <option value="male">Мужской</option>
+                        <option value="female">Женский</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-sm font-medium mb-2">Возраст</label>
+                    <input type="number" id="age" placeholder="25" class="w-full p-4 border border-gray-200 rounded-2xl text-lg">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium mb-2">Вес (кг)</label>
+                    <input type="number" id="weight" placeholder="75" class="w-full p-4 border border-gray-200 rounded-2xl text-lg">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium mb-2">Рост (см)</label>
+                    <input type="number" id="height" placeholder="178" class="w-full p-4 border border-gray-200 rounded-2xl text-lg">
+                </div>
+                <div class="col-span-2">
+                    <label class="block text-sm font-medium mb-2">Цель</label>
+                    <select id="goal" class="w-full p-4 border border-gray-200 rounded-2xl text-lg">
+                        <option value="lose">Похудеть</option>
+                        <option value="maintain">Поддерживать вес</option>
+                        <option value="gain">Набрать массу</option>
+                    </select>
+                </div>
+                <div class="col-span-2">
+                    <label class="block text-sm font-medium mb-2">Бюджет на неделю (₽)</label>
+                    <input type="number" id="budget" placeholder="6500" class="w-full p-4 border border-gray-200 rounded-2xl text-lg">
+                </div>
+            </div>
+
+            <button onclick="generatePlan()" 
+                    class="mt-10 w-full bg-gradient-to-r from-emerald-600 to-teal-600 text-white py-7 rounded-3xl text-2xl font-bold shadow-lg hover:brightness-110 transition-all flex items-center justify-center gap-3">
+                <i class="fas fa-wand-magic-sparkles"></i>
+                Сгенерировать мой план
+            </button>
+        </div>
+
+        <div id="result" class="mt-10 hidden"></div>
+    </div>
+
+<script>
+const GEMINI_API_KEY = "AIzaSyAHOtkSA5M6ASUOaAyw6Dtc_aLI2sCGZbg";
+
+async function generatePlan() {
+    const gender = document.getElementById('gender').value;
+    const age = parseInt(document.getElementById('age').value);
+    const weight = parseFloat(document.getElementById('weight').value);
+    const height = parseFloat(document.getElementById('height').value);
+    const budget = parseInt(document.getElementById('budget').value);
+    const goal = document.getElementById('goal').value;
+
+    if (!age || !weight || !height || !budget) {
+        alert("Заполни все поля!");
+        return;
+    }
+
+    const resultDiv = document.getElementById('result');
+    resultDiv.classList.remove('hidden');
+    resultDiv.innerHTML = `
+        <div class="bg-white rounded-3xl shadow-2xl p-12 text-center">
+            <div class="animate-spin w-16 h-16 border-4 border-emerald-600 border-t-transparent rounded-full mx-auto mb-6"></div>
+            <h3 class="text-2xl font-semibold">Готовим тебе вкусный план...</h3>
+        </div>`;
+
+    try {
+        const prompt = `Ты — крутой нутрициолог. Сделай короткий, красивый и понятный план питания на 7 дней.
+
+Человек: ${gender === 'male' ? 'Мужчина' : 'Женщина'}, ${age} лет, ${weight} кг, ${height} см.
+Цель: ${goal === 'lose' ? 'похудеть' : goal === 'gain' ? 'набрать массу' : 'держать вес'}
+Бюджет: ${budget} рублей на неделю.
+
+Сделай ответ в таком стиле:
+- Кратко про тело и цель
+- План на 7 дней (завтрак, обед, ужин, перекус)
+- В конце — список покупок с примерными ценами
+
+Пиши живо, с эмодзи, без сложных слов.`;
+
+        const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${GEMINI_API_KEY}`, {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }] })
+        });
+
+        const data = await response.json();
+        const aiText = data.candidates[0].content.parts[0].text;
+
+        resultDiv.innerHTML = `
+            <div class="bg-white rounded-3xl shadow-2xl p-8 result-card">
+                <div class="flex justify-between items-center mb-6">
+                    <h3 class="text-3xl font-bold text-emerald-600">✅ Твой план готов!</h3>
+                    <button onclick="sharePlan()" class="px-6 py-3 bg-emerald-100 text-emerald-700 rounded-2xl hover:bg-emerald-200 flex items-center gap-2">
+                        <i class="fas fa-share"></i> Поделиться
+                    </button>
+                </div>
+                
+                <div class="prose max-w-none text-gray-700 leading-relaxed text-[17px]">
+                    ${aiText.replace(/\n/g, '<br>')}
+                </div>
+
+                <button onclick="window.location.reload()" 
+                        class="mt-10 w-full py-6 bg-gray-100 hover:bg-gray-200 rounded-3xl text-xl font-medium transition">
+                    Новый план
+                </button>
+            </div>`;
+    } catch (e) {
+        resultDiv.innerHTML = `<div class="bg-red-50 p-10 rounded-3xl text-red-600 text-center">Ошибка. Проверь интернет.</div>`;
+    }
+}
+
+function sharePlan() {
+    navigator.clipboard.writeText(window.location.href);
+    alert("✅ Ссылка скопирована!");
+}
+</script>
+</body>
+</html>
